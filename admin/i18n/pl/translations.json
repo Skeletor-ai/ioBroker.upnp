@@ -1,4 +1,7 @@
 {
-    "enableAutoDiscover": "Automatyczne wykrywanie nowych urządzeń",
-    "enableAutoSubscription": "automatyczna subskrypcja"
+	"enableAutoDiscover": "Automatyczne wykrywanie nowych urządzeń",
+	"enableAutoSubscription": "automatyczna subskrypcja",
+	"info_text": "Adapter wyszukuje urządzenia UPnP w sieci lokalnej (odtwarzacze multimedialne, telewizory, routery, NAS). Dla każdego urządzenia tworzy usługi, zmienne stanu z wartościami urządzenia oraz akcje. Akcję uruchamia się przyciskiem 'request' po wypełnieniu argumentów; dozwolone wartości są dostępne jako lista wyboru.",
+	"enableAutoDiscover_help": "Przy starcie wyszukuje urządzenia UPnP w sieci i dodaje urządzenia, które zgłoszą się później. Bez tej opcji aktualizowane są tylko istniejące urządzenia.",
+	"enableAutoSubscription_help": "Subskrybuje zdarzenia wszystkich dostępnych usług, aby zmienne stanu były aktualizowane, gdy urządzenie zgłosi zmianę (np. stan odtwarzania lub głośność)."
 }

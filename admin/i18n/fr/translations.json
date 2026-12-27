@@ -1,4 +1,7 @@
 {
-    "enableAutoDiscover": "Auto-découvrir de nouveaux périphériques",
-    "enableAutoSubscription": "abonnement automatique"
+	"enableAutoDiscover": "Auto-découvrir de nouveaux périphériques",
+	"enableAutoSubscription": "abonnement automatique",
+	"info_text": "L'adaptateur trouve les appareils UPnP du réseau local (lecteurs multimédia, téléviseurs, routeurs, NAS). Pour chaque appareil, il crée les services, les variables d'état contenant les valeurs de l'appareil et les actions. Lancez une action avec son bouton 'request' après avoir rempli les arguments ; les valeurs autorisées sont proposées sous forme de liste.",
+	"enableAutoDiscover_help": "Rechercher les appareils UPnP du réseau au démarrage et ajouter les appareils qui s'annoncent plus tard. Sans cette option, seuls les appareils déjà créés sont mis à jour.",
+	"enableAutoSubscription_help": "S'abonner aux événements de tous les services actifs afin que les variables d'état soient mises à jour lorsque l'appareil signale un changement (par ex. état de lecture ou volume)."
 }

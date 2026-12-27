@@ -2,5 +2,8 @@
 	"enableAutoDiscover": "Automatische Erkennung neuer Geräte",
 	"enableAutoSubscription": "Automatisches Abonnement für Events",
 	"Schedule": "Zeitplan",
-	"CRON rule": "CRON-Regel"
+	"CRON rule": "CRON-Regel",
+	"info_text": "Der Adapter findet UPnP-Geräte im lokalen Netz (Mediaplayer, Fernseher, Router, NAS). Für jedes Gerät legt er die Dienste, die Zustandsvariablen mit Gerätewerten und die Aktionen an. Eine Aktion startest du mit ihrem 'request'-Button, nachdem du die Argumente ausgefüllt hast; erlaubte Werte stehen als Auswahlliste zur Verfügung.",
+	"enableAutoDiscover_help": "Beim Start das Netz nach UPnP-Geräten durchsuchen und Geräte hinzufügen, die sich später melden. Ohne diese Option werden nur bereits angelegte Geräte aktualisiert.",
+	"enableAutoSubscription_help": "Die Events aller erreichbaren Dienste abonnieren, damit Zustandsvariablen aktualisiert werden, sobald das Gerät eine Änderung meldet (z. B. Wiedergabestatus oder Lautstärke)."
 }

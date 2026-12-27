@@ -1,4 +1,7 @@
 {
-    "enableAutoDiscover": "Auto-ontdek nieuwe apparaten",
-    "enableAutoSubscription": "automatisch abonnement"
+	"enableAutoDiscover": "Auto-ontdek nieuwe apparaten",
+	"enableAutoSubscription": "automatisch abonnement",
+	"info_text": "De adapter vindt UPnP-apparaten in het lokale netwerk (mediaspelers, tv's, routers, NAS). Voor elk apparaat maakt hij de services, de statusvariabelen met apparaatwaarden en de acties aan. Start een actie met de knop 'request' nadat je de argumenten hebt ingevuld; toegestane waarden worden als keuzelijst getoond.",
+	"enableAutoDiscover_help": "Bij het starten het netwerk doorzoeken naar UPnP-apparaten en apparaten toevoegen die zich later aanmelden. Zonder deze optie worden alleen bestaande apparaten bijgewerkt.",
+	"enableAutoSubscription_help": "Abonneren op de events van alle bereikbare services, zodat statusvariabelen worden bijgewerkt wanneer het apparaat een wijziging meldt (bijv. afspeelstatus of volume)."
 }

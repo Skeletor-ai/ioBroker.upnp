@@ -23,6 +23,10 @@ This adapter helps users discover and control UPnP-compatible devices in their n
 - (Skeletor-ai) Test on Node.js 26 and Windows, use pull_request for the Dependabot auto-merge workflow
 - (Skeletor-ai) Reduce common.news to the 7 latest entries
 - (Skeletor-ai) Updated dependencies (@iobroker/testing 6, node-ssdp 6)
+- (Skeletor-ai) Fewer objects: `A_ARG_TYPE_*` state variables are no longer created. They only describe the type of action arguments; data type, allowed values and range are now stored at the action arguments, allowed values are shown as selection list
+- (Skeletor-ai) Existing installations are cleaned up automatically at start: `A_ARG_TYPE_*` states are removed after their type info was copied to the arguments. States with custom settings (e.g. history) are kept and logged
+- (Skeletor-ai) New state `Unreachable` (role `indicator.maintenance.unreach`) next to every `Alive` state, also created for existing devices
+- (Skeletor-ai) Help texts in the instance settings, clearer start and cleanup log messages, less info logging
 ### 1.1.16 (2026-11-03)
 * chore(deps): bump follow-redirects from 1.16.1 to 1.16.2
 * chore(deps-dev): bump @types/node from 25.9.8 to 25.9.9

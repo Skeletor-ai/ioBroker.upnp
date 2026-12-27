@@ -1,4 +1,7 @@
 {
-    "enableAutoDiscover": "自动发现新设备",
-    "enableAutoSubscription": "自动订阅"
+	"enableAutoDiscover": "自动发现新设备",
+	"enableAutoSubscription": "自动订阅",
+	"info_text": "适配器会在本地网络中查找 UPnP 设备（媒体播放器、电视、路由器、NAS）。它为每个设备创建服务、包含设备数值的状态变量以及操作。填写参数后，使用操作的“request”按钮启动操作；允许的值以选择列表显示。",
+	"enableAutoDiscover_help": "启动时在网络中搜索 UPnP 设备，并添加之后出现的设备。不启用此选项时，只更新已存在的设备。",
+	"enableAutoSubscription_help": "订阅所有在线服务的事件，使设备报告变化（例如播放状态或音量）时状态变量得到更新。"
 }

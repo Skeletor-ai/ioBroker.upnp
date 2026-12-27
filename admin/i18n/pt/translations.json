@@ -1,4 +1,7 @@
 {
-    "enableAutoDiscover": "Descobrir novos dispositivos automaticamente",
-    "enableAutoSubscription": "assinatura automática"
+	"enableAutoDiscover": "Descobrir novos dispositivos automaticamente",
+	"enableAutoSubscription": "assinatura automática",
+	"info_text": "O adaptador encontra dispositivos UPnP na rede local (leitores multimédia, TVs, routers, NAS). Para cada dispositivo cria os serviços, as variáveis de estado com os valores do dispositivo e as ações. Inicie uma ação com o botão 'request' depois de preencher os argumentos; os valores permitidos aparecem como lista de seleção.",
+	"enableAutoDiscover_help": "Procurar dispositivos UPnP na rede ao iniciar e adicionar dispositivos que se anunciem mais tarde. Sem esta opção apenas os dispositivos já existentes são atualizados.",
+	"enableAutoSubscription_help": "Subscrever os eventos de todos os serviços ativos, para que as variáveis de estado sejam atualizadas quando o dispositivo comunica uma alteração (por exemplo, estado de reprodução ou volume)."
 }

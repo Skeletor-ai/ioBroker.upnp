@@ -144,7 +144,7 @@ function startAdapter(options) {
 			if (server) {
 				server.stop(); // advertise shutting down and stop listening
 			}
-			adapter.log.info('cleaned everything up...');
+			adapter.log.debug('cleaned everything up...');
 			clearAliveAndSIDStates(callback);
 			// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		} catch (e) {
@@ -178,6 +178,11 @@ function startAdapter(options) {
 
 	// is called if a subscribed state changes
 	adapter.on('stateChange', (id, state) => {
+		if (id.endsWith('.Alive')) {
+			// Alive expires after max-age of the SSDP announcement, then state is null
+			adapter.setStateChanged(id.replace(/\.Alive$/, '.Unreachable'), !(state && state.val), true);
+			return;
+		}
 		if (!state || state.ack) {
 			return;
 		}
@@ -227,6 +232,46 @@ function getValueFromArray(value) {
 		return value[0] !== null ? value[0].toString() : '';
 	}
 	return value !== null && value !== undefined ? value.toString() : '';
+}
+
+/**
+ * Queue creation of the Alive state of a device and its inverted Unreachable state.
+ *
+ * @param {string} aliveID full id of the Alive state
+ */
+function addAliveObjectTasks(aliveID) {
+	addTask({
+		name: 'setObjectNotExists',
+		id: aliveID,
+		obj: {
+			type: 'state',
+			common: {
+				name: 'Alive',
+				type: 'boolean',
+				role: 'indicator.reachable',
+				def: false,
+				read: true,
+				write: false,
+			},
+			native: {},
+		},
+	});
+	addTask({
+		name: 'setObjectNotExists',
+		id: aliveID.replace(/\.Alive$/, '.Unreachable'),
+		obj: {
+			type: 'state',
+			common: {
+				name: 'Unreachable',
+				type: 'boolean',
+				role: 'indicator.maintenance.unreach',
+				def: true,
+				read: true,
+				write: false,
+			},
+			native: {},
+		},
+	});
 }
 
 let foundIPs = []; // Array for the caught broadcast answers
@@ -441,22 +486,7 @@ function firstDevLookup(strLocation, cb) {
 								pathRoot,
 							);
 							const aliveID = `${adapter.namespace}.${xmlFN}.${xmlTypeOfDevice}.Alive`;
-							addTask({
-								name: 'setObjectNotExists',
-								id: aliveID,
-								obj: {
-									type: 'state',
-									common: {
-										name: 'Alive',
-										type: 'boolean',
-										role: 'indicator.reachable',
-										def: false,
-										read: true,
-										write: false,
-									},
-									native: {},
-								},
-							});
+							addAliveObjectTasks(aliveID);
 
 							// Add to Alives list
 							getIDs().then(
@@ -618,22 +648,7 @@ function firstDevLookup(strLocation, cb) {
 											);
 										}
 										const aliveID = `${adapter.namespace}.${xmlFN}.${xmlTypeOfDevice}.Alive`;
-										addTask({
-											name: 'setObjectNotExists',
-											id: aliveID,
-											obj: {
-												type: 'state',
-												common: {
-													name: 'Alive',
-													type: 'boolean',
-													role: 'indicator.reachable',
-													def: false,
-													read: true,
-													write: false,
-												},
-												native: {},
-											},
-										});
+										addAliveObjectTasks(aliveID);
 
 										// Add to Alives list
 										getIDs().then(
@@ -844,22 +859,7 @@ function firstDevLookup(strLocation, cb) {
 														);
 													}
 													const aliveID = `${adapter.namespace}.${xmlFN}.${TypeOfSubDevice}.${xmlTypeOfDevice}.Alive`;
-													addTask({
-														name: 'setObjectNotExists',
-														id: aliveID,
-														obj: {
-															type: 'state',
-															common: {
-																name: 'Alive',
-																type: 'boolean',
-																role: 'indicator.reachable',
-																def: false,
-																read: true,
-																write: false,
-															},
-															native: {},
-														},
-													});
+													addAliveObjectTasks(aliveID);
 													// Add to Alives list
 													getIDs().then(
 														result =>
@@ -1068,6 +1068,52 @@ function readSCPD(SCPDlocation, service, cb) {
 		});
 }
 
+/**
+ * Read data type, allowed values and range of a stateVariable from a SCPD.
+ *
+ * @param {Record<string, any>} stateVariable stateVariable element of the SCPD
+ * @returns {{name: string, dataType: string, sendEvents: string, allowedValues: string[], defaultValue?: string, minimum?: string, maximum?: string, step?: string}} parsed info
+ */
+function parseStateVariable(stateVariable) {
+	const optional = getter => {
+		try {
+			const value = getter();
+			return value === '' ? undefined : value;
+		} catch {
+			return undefined;
+		}
+	};
+	let allowedValues = [];
+	try {
+		const allowed = stateVariable.allowedValueList[0].allowedValue;
+		allowedValues = Object.keys(allowed).map(key => getValueFromArray(allowed[key]));
+	} catch {
+		// no allowed value list
+	}
+	return {
+		name: getValueFromArray(stateVariable.name),
+		dataType: getValueFromArray(stateVariable.dataType),
+		sendEvents: optional(() => getValueFromArray(stateVariable['$'].sendEvents)) || '',
+		allowedValues,
+		defaultValue: optional(() => getValueFromArray(stateVariable.defaultValue)),
+		minimum: optional(() => getValueFromArray(stateVariable.allowedValueRange[0].minimum)),
+		maximum: optional(() => getValueFromArray(stateVariable.allowedValueRange[0].maximum)),
+		step: optional(() => getValueFromArray(stateVariable.allowedValueRange[0].step)),
+	};
+}
+
+/**
+ * A_ARG_TYPE_* variables only describe the type of action arguments (UPnP convention) and hold no device state.
+ * They are not created as objects unless the device sends events for them.
+ *
+ * @param {string} name name of the state variable
+ * @param {string} sendEvents value of the sendEvents attribute
+ * @returns {boolean} true if no object should be created
+ */
+function isArgumentTypeVariable(name, sendEvents) {
+	return /^A_ARG_TYPE_/.test(name) && String(sendEvents).toLowerCase() !== 'yes';
+}
+
 function createServiceStateTable(result, service) {
 	if (!result.scpd || !result.scpd.serviceStateTable) {
 		return;
@@ -1097,6 +1143,10 @@ function createServiceStateTable(result, service) {
 			stateVariableAttr = path.stateVariable[i2]['$'].sendEvents;
 			xmlName = getValueFromArray(path.stateVariable[i2].name);
 			xmlDataType = getValueFromArray(path.stateVariable[i2].dataType);
+
+			if (isArgumentTypeVariable(xmlName, stateVariableAttr)) {
+				continue;
+			}
 
 			try {
 				let allowed = path.stateVariable[i2].allowedValueList[0].allowedValue;
@@ -1216,6 +1266,33 @@ function createActionList(result, service) {
 	}
 }
 
+/**
+ * Type information of the related state variable of an argument, stored at the argument object.
+ *
+ * @param {Record<string, any>} result parsed SCPD
+ * @param {string} relatedStateVariable name of the related state variable
+ * @returns {Record<string, any>} type info or empty object
+ */
+function getArgumentTypeInfo(result, relatedStateVariable) {
+	try {
+		const table = result.scpd.serviceStateTable[0] || result.scpd.serviceStateTable;
+		const variable = (table.stateVariable || []).find(sv => getValueFromArray(sv.name) === relatedStateVariable);
+		if (!variable) {
+			return {};
+		}
+		const info = parseStateVariable(variable);
+		const typeInfo = { dataType: info.dataType, allowedValues: info.allowedValues };
+		for (const key of ['defaultValue', 'minimum', 'maximum', 'step']) {
+			if (info[key] !== undefined) {
+				typeInfo[key] = info[key];
+			}
+		}
+		return typeInfo;
+	} catch {
+		return {};
+	}
+}
+
 function createArgumentList(result, service, actionName, action_number, path) {
 	let iLen = 0;
 	let action;
@@ -1278,26 +1355,28 @@ function createArgumentList(result, service, actionName, action_number, path) {
 		} catch (err) {
 			adapter.log.debug(`Can not read relatedStateVariable of ${actionName}`);
 		}
+		const common = {
+			name: xmlName,
+			role: `state.argument.${xmlDirection}`,
+			type: 'string',
+			def: '',
+			read: true,
+			write: true,
+		};
+		const native = {
+			direction: xmlDirection,
+			relatedStateVariable: xmlRelStateVar,
+			argumentNumber: i2 + 1,
+			name: xmlName,
+		};
+		Object.assign(native, getArgumentTypeInfo(result, xmlRelStateVar));
+		if (native.allowedValues && native.allowedValues.length) {
+			common.states = Object.fromEntries(native.allowedValues.map(value => [value, value]));
+		}
 		addTask({
 			name: 'setObjectNotExists',
 			id: `${service}.${actionName}.${xmlName}`,
-			obj: {
-				type: 'state',
-				common: {
-					name: xmlName,
-					role: `state.argument.${xmlDirection}`,
-					type: 'string',
-					def: '',
-					read: true,
-					write: true,
-				},
-				native: {
-					direction: xmlDirection,
-					relatedStateVariable: xmlRelStateVar,
-					argumentNumber: i2 + 1,
-					name: xmlName,
-				},
-			},
+			obj: { type: 'state', common, native },
 		}); //END adapter.setObject()
 	}
 } //END function
@@ -1720,7 +1799,7 @@ function setNewState(state, serviceID, data, cb) {
 
 			// TODO: Must be refactored
 			if (newStates2 === undefined) {
-				adapter.log.info(`State: ${state} Service ID: ${serviceID} Data: ${JSON.stringify(data)}`);
+				adapter.log.debug(`State: ${state} Service ID: ${serviceID} Data: ${JSON.stringify(data)}`);
 			} else if (newStates2.match(/<Event.*/gi)) {
 				parseString(newStates, (err, result) => {
 					let states = convertEventObject(result['Event']);
@@ -1830,7 +1909,13 @@ function valChannel(strState, serviceID, cb) {
 	if (channel) {
 		channel = channel.toString();
 		channel = channel.replace(/channel":"/gi, '');
-		adapter.setState(`${serviceID}.A_ARG_TYPE_Channel`, { val: channel, ack: true }, cb);
+		adapter.getObject(`${serviceID}.A_ARG_TYPE_Channel`, (err, obj) => {
+			if (obj) {
+				adapter.setState(`${serviceID}.A_ARG_TYPE_Channel`, { val: channel, ack: true }, cb);
+			} else {
+				cb && cb();
+			}
+		});
 	} else {
 		cb && cb();
 	}
@@ -1889,6 +1974,7 @@ function clearAliveAndSIDStates(cb) {
 		});
 		result.alives.forEach(id => {
 			addTask({ name: 'setState', id, state: { val: false, ack: true } });
+			addTask({ name: 'setState', id: id.replace(/\.Alive$/, '.Unreachable'), state: { val: true, ack: true } });
 		});
 		processTasks(cb);
 	});
@@ -2182,11 +2268,18 @@ function syncArgument(actionID, argID, argValue, cb) {
 					val = argValue;
 				}
 			}
-			adapter.setState(relStateVarID, { val: val, ack: true }, err => {
-				if (err) {
-					adapter.log.error(`Error in syncArgument: Could not set state ${relStateVarID}: ${err}`);
+			adapter.getObject(relStateVarID, (err, relObj) => {
+				if (!relObj) {
+					// e.g. A_ARG_TYPE_* variables are not created as objects
+					cb && cb();
+					return;
 				}
-				cb && cb();
+				adapter.setState(relStateVarID, { val: val, ack: true }, err => {
+					if (err) {
+						adapter.log.error(`Error in syncArgument: Could not set state ${relStateVarID}: ${err}`);
+					}
+					cb && cb();
+				});
 			});
 		} else {
 			cb && cb();
@@ -2239,34 +2332,148 @@ function nameFilter(name) {
 	return name;
 }
 
+/**
+ * Clean up objects created by older versions:
+ * - copy the type info of A_ARG_TYPE_* variables to the action arguments that reference them
+ * - delete the A_ARG_TYPE_* states (unless the device sends events for them or the user configured them)
+ * - add the Unreachable state next to every Alive state
+ *
+ * Runs on every start, only does something if outdated objects exist.
+ */
+async function cleanupLegacyObjects() {
+	const prefix = `${adapter.namespace}.`;
+	const view = await adapter.getObjectViewAsync('system', 'state', {
+		startkey: prefix,
+		endkey: `${prefix}\u9999`,
+	});
+	const objects = (view && view.rows ? view.rows : []).map(row => row.value).filter(obj => obj && obj._id);
+
+	const argumentTypes = {};
+	const toDelete = [];
+	let kept = 0;
+	for (const obj of objects) {
+		const name = obj._id.split('.').pop();
+		if (!isArgumentTypeVariable(name, obj.native && obj.native.sendEvents)) {
+			continue;
+		}
+		argumentTypes[obj._id] = obj;
+		const custom = obj.common && obj.common.custom;
+		if (custom && Object.keys(custom).length) {
+			kept++;
+			adapter.log.info(
+				`Keeping ${obj._id}, it has custom settings (e.g. history). Delete it manually if not needed.`,
+			);
+		} else {
+			toDelete.push(obj._id);
+		}
+	}
+
+	let updatedArguments = 0;
+	for (const obj of objects) {
+		const native = obj.native || {};
+		if (!obj.common || !String(obj.common.role).startsWith('state.argument.') || !native.relatedStateVariable) {
+			continue;
+		}
+		if (native.dataType) {
+			continue; // already migrated or created by this version
+		}
+		const serviceID = obj._id.split('.').slice(0, -2).join('.');
+		const typeObj = argumentTypes[`${serviceID}.${native.relatedStateVariable}`];
+		if (!typeObj) {
+			continue;
+		}
+		const tNative = typeObj.native || {};
+		const allowedValues =
+			typeof tNative.allowedValues === 'string'
+				? tNative.allowedValues.split(' ').filter(Boolean)
+				: Array.isArray(tNative.allowedValues)
+					? tNative.allowedValues
+					: [];
+		const newNative = { dataType: (typeObj.common && typeObj.common.type) || 'string', allowedValues };
+		for (const key of ['defaultValue', 'minimum', 'maximum', 'step']) {
+			if (tNative[key] !== undefined && tNative[key] !== '') {
+				newNative[key] = tNative[key];
+			}
+		}
+		const patch = { native: newNative };
+		if (allowedValues.length && !obj.common.states) {
+			patch.common = { states: Object.fromEntries(allowedValues.map(value => [value, value])) };
+		}
+		await adapter.extendObjectAsync(obj._id, patch);
+		updatedArguments++;
+	}
+
+	for (const id of toDelete) {
+		await adapter.delObjectAsync(id);
+	}
+
+	let createdUnreachable = 0;
+	const ids = new Set(objects.map(obj => obj._id));
+	for (const obj of objects) {
+		if (!obj._id.endsWith('.Alive')) {
+			continue;
+		}
+		const unreachableID = obj._id.replace(/\.Alive$/, '.Unreachable');
+		if (ids.has(unreachableID)) {
+			continue;
+		}
+		await adapter.setObjectNotExistsAsync(unreachableID, {
+			type: 'state',
+			common: {
+				name: 'Unreachable',
+				type: 'boolean',
+				role: 'indicator.maintenance.unreach',
+				def: true,
+				read: true,
+				write: false,
+			},
+			native: {},
+		});
+		const alive = await adapter.getStateAsync(obj._id);
+		await adapter.setStateAsync(unreachableID, !(alive && alive.val), true);
+		createdUnreachable++;
+	}
+
+	if (toDelete.length || updatedArguments || createdUnreachable || kept) {
+		adapter.log.info(
+			`Cleanup of outdated objects: ${toDelete.length} A_ARG_TYPE states removed${kept ? ` (${kept} kept because of custom settings)` : ''}, type info added to ${updatedArguments} action arguments, ${createdUnreachable} Unreachable states created`,
+		);
+	}
+}
+
 function main() {
 	adapter.subscribeStates('*');
 	adapter.subscribeObjects('*');
 
-	adapter.log.info(`Auto discover: ${adapter.config.enableAutoDiscover}`);
+	adapter.log.info(
+		`Starting: auto discovery ${adapter.config.enableAutoDiscover ? 'enabled' : 'disabled'}, automatic event subscription ${adapter.config.enableAutoSubscription ? 'enabled' : 'disabled'}`,
+	);
 
-	readSchedules().then(() => {
-		if (adapter.config.enableAutoDiscover === true) {
-			sendBroadcast();
-		}
+	cleanupLegacyObjects()
+		.catch(err => adapter.log.warn(`Cleanup of outdated objects failed: ${err.message}`))
+		.then(() => readSchedules())
+		.then(() => {
+			if (adapter.config.enableAutoDiscover === true) {
+				sendBroadcast();
+			}
 
-		// read SIDs and Alive IDs
-		getIDs().then(result => {
-			adapter.log.debug(`Read ${result.sids.length} SIDs and ${result.alives.length} alives`);
+			// read SIDs and Alive IDs
+			getIDs().then(result => {
+				adapter.log.debug(`Read ${result.sids.length} SIDs and ${result.alives.length} alives`);
 
-			// Filtering the Device description file addresses, timeout is necessary to wait for all answers
-			adapter.setTimeout(() => {
-				adapter.log.debug(`Found ${foundIPs.length} devices`);
-				if (adapter.config.rootXMLurl) {
-					firstDevLookup(adapter.config.rootXMLurl);
-				}
-				reschedule();
-			}, 5000);
+				// Filtering the Device description file addresses, timeout is necessary to wait for all answers
+				adapter.setTimeout(() => {
+					adapter.log.debug(`Found ${foundIPs.length} devices`);
+					if (adapter.config.rootXMLurl) {
+						firstDevLookup(adapter.config.rootXMLurl);
+					}
+					reschedule();
+				}, 5000);
 
-			//start the server
-			startServer();
+				//start the server
+				startServer();
+			});
 		});
-	});
 }
 
 // If started as allInOne mode => return function to create instance

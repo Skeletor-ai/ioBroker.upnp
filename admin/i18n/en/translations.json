@@ -2,5 +2,8 @@
 	"enableAutoDiscover": "Auto-discover new devices",
 	"enableAutoSubscription": "Automatic subscription of events",
 	"Schedule": "Schedule",
-	"CRON rule": "CRON rule"
+	"CRON rule": "CRON rule",
+	"info_text": "The adapter finds UPnP devices in the local network (media players, TVs, routers, NAS). For every device it creates its services, the state variables that hold device values, and the actions. Start an action with its 'request' button after filling in the arguments; allowed values are shown as selection list.",
+	"enableAutoDiscover_help": "Search the network for UPnP devices at start and add devices that announce themselves later. Without this option only devices that already exist in the object tree are updated.",
+	"enableAutoSubscription_help": "Subscribe to the events of every service that is alive, so state variables are updated when the device reports a change (e.g. playback state or volume)."
 }
